@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AboTrack</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f0f11;
+    --surface: #1a1a1f;
+    --surface2: #222228;
+    --border: #2e2e38;
+    --text: #f0f0f5;
+    --text-muted: #7a7a8c;
+    --accent: #6c63ff;
+    --accent-soft: rgba(108,99,255,0.15);
+    --accent-glow: rgba(108,99,255,0.3);
+    --danger: #ff4f4f;
+    --success: #3ecf8e;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+  [data-theme="rose"] { --accent: #f43f5e; --accent-soft: rgba(244,63,94,0.15); --accent-glow: rgba(244,63,94,0.3); }
+  [data-theme="amber"] { --accent: #f59e0b; --accent-soft: rgba(245,158,11,0.15); --accent-glow: rgba(245,158,11,0.3); }
+  [data-theme="emerald"] { --accent: #10b981; --accent-soft: rgba(16,185,129,0.15); --accent-glow: rgba(16,185,129,0.3); }
+  [data-theme="sky"] { --accent: #0ea5e9; --accent-soft: rgba(14,165,233,0.15); --accent-glow: rgba(14,165,233,0.3); }
+  [data-theme="light"] {
+    --bg: #f4f4f8; --surface: #ffffff; --surface2: #eeeef4;
+    --border: #dddde8; --text: #111118; --text-muted: #8888a0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  .app { max-width: 900px; margin: 0 auto; padding: 24px 16px 80px; }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.8rem;
+    letter-spacing: -0.5px;
+  }
+  .logo span { color: var(--accent); }
+  .header-actions { display: flex; gap: 10px; align-items: center; }
+  .icon-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border-radius: var(--radius-sm);
+    width: 42px; height: 42px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 1.1rem;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .add-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 10px 18px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: opacity 0.2s, transform 0.1s;
+    white-space: nowrap;
+    height: 42px;
+  }
+  .add-btn:hover { opacity: 0.85; }
+  .add-btn:active { transform: scale(0.97); }
+
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    transition: border-color 0.2s;
+  }
+  .stat-card:first-child { border-color: var(--accent); box-shadow: 0 0 24px var(--accent-glow); }
+  .stat-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+  .stat-value { font-family: 'DM Serif Display', serif; font-size: 1.65rem; line-height: 1.1; }
+  .stat-value.accent { color: var(--accent); }
+
+  .filter-bar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .filter-bar input, .filter-bar select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.88rem;
+    outline: none;
+    transition: border-color 0.2s;
+    flex: 1;
+    min-width: 130px;
+  }
+  .filter-bar input:focus, .filter-bar select:focus { border-color: var(--accent); }
+  .filter-bar select option { background: var(--bg); }
+
+  .abo-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 32px; }
+
+  .abo-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: border-color 0.2s, transform 0.15s;
+    animation: slideIn 0.25s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .abo-card:hover { border-color: var(--accent); }
+
+  .abo-icon {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: var(--accent-soft);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem; flex-shrink: 0;
+  }
+  .abo-info { flex: 1; min-width: 0; }
+  .abo-name { font-weight: 600; font-size: 0.95rem; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .abo-meta { font-size: 0.78rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .abo-badge {
+    font-size: 0.7rem; font-weight: 600; padding: 3px 9px;
+    border-radius: 20px; background: var(--surface2);
+    color: var(--text-muted); border: 1px solid var(--border);
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .abo-price {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.15rem;
+    text-align: right;
+    flex-shrink: 0;
+    min-width: 70px;
+  }
+  .abo-price small { display: block; font-family: 'DM Sans', sans-serif; font-size: 0.7rem; color: var(--text-muted); font-weight: 400; }
+
+  .abo-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .abo-btn {
+    background: none; border: 1px solid var(--border);
+    color: var(--text-muted); border-radius: 8px;
+    width: 34px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 0.9rem;
+    transition: all 0.2s;
+  }
+  .abo-btn.del:hover { border-color: var(--danger); color: var(--danger); background: rgba(255,79,79,0.1); }
+  .abo-btn.edit:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+  .chart-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+  .section-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.15rem;
+    margin-bottom: 20px;
+  }
+  .chart-wrap { max-width: 300px; margin: 0 auto; }
+
+  .empty {
+    text-align: center; padding: 60px 20px;
+    color: var(--text-muted);
+  }
+  .empty-icon { font-size: 3rem; margin-bottom: 12px; opacity: 0.4; }
+  .empty p { font-size: 0.9rem; }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.65);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: flex-end;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top-left-radius: var(--radius);
+    border-top-right-radius: var(--radius);
+    padding: 28px 20px 40px;
+    width: 100%; max-width: 520px;
+    transform: translateY(50px);
+    transition: transform 0.3s cubic-bezier(.22,1,.36,1);
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-handle {
+    width: 40px; height: 4px; background: var(--border);
+    border-radius: 4px; margin: -10px auto 20px;
+  }
+  .modal-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.4rem;
+    margin-bottom: 22px;
+  }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-full { grid-column: 1 / -1; }
+  .form-group label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .form-group input, .form-group select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .form-group select option { background: var(--bg); }
+  .modal-actions { display: flex; gap: 10px; margin-top: 22px; }
+  .btn-cancel {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text-muted); border-radius: var(--radius-sm);
+    padding: 13px; cursor: pointer; font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem; transition: border-color 0.2s;
+  }
+  .btn-cancel:hover { border-color: var(--text-muted); }
+  .btn-save {
+    flex: 2; background: var(--accent); border: none; color: #fff;
+    border-radius: var(--radius-sm); padding: 13px;
+    cursor: pointer; font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem; font-weight: 600; transition: opacity 0.2s;
+  }
+  .btn-save:hover { opacity: 0.85; }
+
+  /* SETTINGS */
+  .settings-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .settings-overlay.open { opacity: 1; pointer-events: all; }
+  .settings-panel {
+    position: fixed; top: 0; right: 0; bottom: 0;
+    width: min(320px, 100vw);
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    padding: 28px 20px 40px;
+    overflow-y: auto;
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(.22,1,.36,1);
+    z-index: 101;
+  }
+  .settings-overlay.open .settings-panel { transform: translateX(0); }
+  .settings-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+  .settings-title { font-family: 'DM Serif Display', serif; font-size: 1.4rem; }
+  .close-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text-muted); border-radius: 8px;
+    width: 34px; height: 34px; display: flex; align-items: center;
+    justify-content: center; cursor: pointer; font-size: 1rem;
+    transition: all 0.2s;
+  }
+  .close-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .settings-section { margin-bottom: 28px; }
+  .settings-section-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 12px; }
+  .theme-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .theme-dot {
+    height: 44px; border-radius: var(--radius-sm);
+    border: 2px solid transparent;
+    cursor: pointer; font-size: 0.78rem; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    gap: 5px; transition: all 0.2s; color: #fff;
+  }
+  [data-theme="light"] .theme-dot { color: rgba(0,0,0,0.7); }
+  .theme-dot.active { border-color: var(--text) !important; transform: scale(0.95); }
+  .settings-btn {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); border-radius: var(--radius-sm); padding: 13px 16px;
+    cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.88rem;
+    text-align: left; display: flex; align-items: center; gap: 10px;
+    transition: border-color 0.2s, color 0.2s; margin-bottom: 8px;
+  }
+  .settings-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .settings-btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* MOBILE */
+  @media (max-width: 580px) {
+    .stats-row { grid-template-columns: 1fr 1fr; }
+    .stats-row .stat-card:last-child { grid-column: 1 / -1; }
+    .form-grid { grid-template-columns: 1fr; }
+    .form-full { grid-column: 1; }
+    .abo-badge { display: none; }
+    .logo { font-size: 1.4rem; }
+    .stat-value { font-size: 1.35rem; }
+    .filter-bar input, .filter-bar select { min-width: 100%; }
+    .add-btn span { display: none; }
+    .add-btn { padding: 0 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="logo">Abo<span>Track</span></div>
+    <div class="header-actions">
+      <button class="icon-btn" onclick="openSettings()" title="Einstellungen">⚙️</button>
+      <button class="add-btn" onclick="openModal()">＋ <span>Abo hinzufügen</span></button>
+    </div>
+  </header>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Monatlich</div>
+      <div class="stat-value accent" id="stat-monthly">0,00 €</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Jährlich</div>
+      <div class="stat-value" id="stat-yearly">0,00 €</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Abos gesamt</div>
+      <div class="stat-value" id="stat-count">0</div>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <input type="text" id="search" placeholder="🔍 Suchen…" oninput="render()">
+    <select id="filter-cat" onchange="render()">
+      <option value="">Alle Kategorien</option>
+    </select>
+    <select id="filter-interval" onchange="render()">
+      <option value="">Alle Intervalle</option>
+      <option value="monatlich">Monatlich</option>
+      <option value="jährlich">Jährlich</option>
+      <option value="wöchentlich">Wöchentlich</option>
+      <option value="quartalsweise">Quartalsweise</option>
+    </select>
+    <select id="sort" onchange="render()">
+      <option value="name">Name A–Z</option>
+      <option value="price-desc">Preis ↓</option>
+      <option value="price-asc">Preis ↑</option>
+      <option value="newest">Neueste zuerst</option>
+    </select>
+  </div>
+
+  <div class="abo-list" id="abo-list"></div>
+
+  <div class="chart-section" id="chart-section" style="display:none">
+    <div class="section-title">Ausgaben nach Kategorie</div>
+    <div class="chart-wrap">
+      <canvas id="pie-chart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="overlayClick(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modal-title">Abo hinzufügen</div>
+    <div class="form-grid">
+      <div class="form-group form-full">
+        <label>Name</label>
+        <input type="text" id="f-name" placeholder="z.B. Netflix">
+      </div>
+      <div class="form-group">
+        <label>Kosten (€)</label>
+        <input type="number" id="f-cost" placeholder="9.99" step="0.01" min="0" inputmode="decimal">
+      </div>
+      <div class="form-group">
+        <label>Intervall</label>
+        <select id="f-interval">
+          <option value="monatlich">Monatlich</option>
+          <option value="jährlich">Jährlich</option>
+          <option value="wöchentlich">Wöchentlich</option>
+          <option value="quartalsweise">Quartalsweise</option>
+        </select>
+      </div>
+      <div class="form-group form-full">
+        <label>Kategorie</label>
+        <input type="text" id="f-cat" placeholder="z.B. Streaming" list="cat-list">
+        <datalist id="cat-list"></datalist>
+      </div>
+      <div class="form-group form-full">
+        <label>Zahlungsmethode</label>
+        <input type="text" id="f-payment" placeholder="z.B. VISA, PayPal" list="payment-list">
+        <datalist id="payment-list">
+          <option value="VISA">
+          <option value="Mastercard">
+          <option value="PayPal">
+          <option value="SEPA Lastschrift">
+          <option value="Apple Pay">
+          <option value="Google Pay">
+        </datalist>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Abbrechen</button>
+      <button class="btn-save" onclick="saveAbo()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div class="settings-overlay" id="settings-overlay" onclick="settingsOverlayClick(event)">
+  <div class="settings-panel" id="settings-panel">
+    <div class="settings-header">
+      <div class="settings-title">Einstellungen</div>
+      <button class="close-btn" onclick="closeSettings()">✕</button>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-label">Akzentfarbe</div>
+      <div class="theme-grid" id="theme-grid"></div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-label">Daten</div>
+      <button class="settings-btn" onclick="exportData()">📤 Exportieren (JSON)</button>
+      <button class="settings-btn" onclick="document.getElementById('import-file').click()">📥 Importieren</button>
+      <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+      <button class="settings-btn danger" onclick="clearAll()">🗑️ Alle Daten löschen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let abos = JSON.parse(localStorage.getItem('abotrack-data') || '[]');
+let editId = null;
+let chartInstance = null;
+
+const themes = [
+  { key: 'default', label: '🟣 Violett', color: '#6c63ff' },
+  { key: 'rose',    label: '🔴 Rose',    color: '#f43f5e' },
+  { key: 'amber',   label: '🟡 Amber',   color: '#f59e0b' },
+  { key: 'emerald', label: '🟢 Grün',    color: '#10b981' },
+  { key: 'sky',     label: '🔵 Blau',    color: '#0ea5e9' },
+  { key: 'light',   label: '☀️ Hell',    color: '#aaaacc' },
+];
+
+function save() {
+  localStorage.setItem('abotrack-data', JSON.stringify(abos));
+}
+
+function toMonthly(cost, interval) {
+  if (interval === 'monatlich') return cost;
+  if (interval === 'jährlich') return cost / 12;
+  if (interval === 'wöchentlich') return cost * 4.33;
+  if (interval === 'quartalsweise') return cost / 3;
+  return cost;
+}
+
+function fmt(n) {
+  return n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+}
+
+function getEmoji(name) {
+  const map = {
+    netflix: '🎬', spotify: '🎵', amazon: '📦', prime: '📦',
+    disney: '🏰', youtube: '▶️', apple: '🍎', google: '🔍',
+    github: '💻', adobe: '🎨', dropbox: '☁️', notion: '📝',
+    slack: '💬', zoom: '📹', gym: '💪', fitness: '💪',
+    gaming: '🎮', playstation: '🎮', xbox: '🎮', sky: '📺',
+    dazn: '⚽', nfl: '🏈', nba: '🏀', software: '🖥️',
+  };
+  const lower = name.toLowerCase();
+  for (const [k, v] of Object.entries(map)) {
+    if (lower.includes(k)) return v;
+  }
+  return '💳';
+}
+
+function render() {
+  const search = document.getElementById('search').value.toLowerCase();
+  const filterCat = document.getElementById('filter-cat').value;
+  const filterInt = document.getElementById('filter-interval').value;
+  const sort = document.getElementById('sort').value;
+
+  let list = [...abos].filter(a => {
+    if (search && !a.name.toLowerCase().includes(search) && !(a.cat||'').toLowerCase().includes(search)) return false;
+    if (filterCat && a.cat !== filterCat) return false;
+    if (filterInt && a.interval !== filterInt) return false;
+    return true;
+  });
+
+  list.sort((a, b) => {
+    if (sort === 'name') return a.name.localeCompare(b.name, 'de');
+    if (sort === 'price-desc') return toMonthly(b.cost, b.interval) - toMonthly(a.cost, a.interval);
+    if (sort === 'price-asc') return toMonthly(a.cost, a.interval) - toMonthly(b.cost, b.interval);
+    if (sort === 'newest') return b.id - a.id;
+  });
+
+  const total = abos.reduce((s, a) => s + toMonthly(a.cost, a.interval), 0);
+  document.getElementById('stat-monthly').textContent = fmt(total);
+  document.getElementById('stat-yearly').textContent = fmt(total * 12);
+  document.getElementById('stat-count').textContent = abos.length;
+
+  const cats = [...new Set(abos.map(a => a.cat).filter(Boolean))].sort();
+  const fc = document.getElementById('filter-cat');
+  const prev = fc.value;
+  fc.innerHTML = '<option value="">Alle Kategorien</option>' + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+  if (cats.includes(prev)) fc.value = prev;
+
+  document.getElementById('cat-list').innerHTML = cats.map(c => `<option value="${c}">`).join('');
+
+  const el = document.getElementById('abo-list');
+  if (list.length === 0) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">📭</div><p>${abos.length === 0 ? 'Noch keine Abos. Füge dein erstes hinzu!' : 'Keine Treffer für diese Filter.'}</p></div>`;
+  } else {
+    el.innerHTML = list.map(a => `
+      <div class="abo-card">
+        <div class="abo-icon">${getEmoji(a.name)}</div>
+        <div class="abo-info">
+          <div class="abo-name">${escHtml(a.name)}</div>
+          <div class="abo-meta">${escHtml(a.payment || '—')} · ${escHtml(a.cat || 'Keine Kategorie')}</div>
+        </div>
+        <span class="abo-badge">${a.interval}</span>
+        <div class="abo-price">
+          ${fmt(a.cost)}
+          <small>${fmt(toMonthly(a.cost, a.interval))}/mo</small>
+        </div>
+        <div class="abo-actions">
+          <button class="abo-btn edit" onclick="editAbo(${a.id})">✏️</button>
+          <button class="abo-btn del" onclick="deleteAbo(${a.id})">🗑️</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  renderChart();
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderChart() {
+  const section = document.getElementById('chart-section');
+  if (abos.length === 0) { section.style.display = 'none'; return; }
+  section.style.display = 'block';
+
+  const catMap = {};
+  abos.forEach(a => {
+    const cat = a.cat || 'Sonstiges';
+    catMap[cat] = (catMap[cat] || 0) + toMonthly(a.cost, a.interval);
+  });
+
+  const labels = Object.keys(catMap);
+  const data = Object.values(catMap);
+  const style = getComputedStyle(document.documentElement);
+  const accent = style.getPropertyValue('--accent').trim();
+  const textColor = style.getPropertyValue('--text').trim();
+
+  const palette = [accent,'#ff6b9d','#ffd93d','#6bcb77','#4d96ff','#ff9a3c','#c77dff','#48cae4','#f72585','#b5e48c'];
+
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(document.getElementById('pie-chart'), {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data,
+        backgroundColor: palette.slice(0, labels.length),
+        borderWidth: 0,
+        hoverOffset: 10,
+      }]
+    },
+    options: {
+      cutout: '58%',
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: textColor, padding: 14, font: { family: 'DM Sans', size: 12 } }
+        },
+        tooltip: {
+          callbacks: { label: ctx => ` ${fmt(ctx.raw)}/Monat` }
+        }
+      }
+    }
+  });
+}
+
+function openModal(id = null) {
+  editId = id;
+  const a = id !== null ? abos.find(x => x.id === id) : null;
+  document.getElementById('modal-title').textContent = a ? 'Abo bearbeiten' : 'Abo hinzufügen';
+  document.getElementById('f-name').value = a ? a.name : '';
+  document.getElementById('f-cost').value = a ? a.cost : '';
+  document.getElementById('f-interval').value = a ? a.interval : 'monatlich';
+  document.getElementById('f-cat').value = a ? a.cat : '';
+  document.getElementById('f-payment').value = a ? a.payment : '';
+  ['f-name','f-cost'].forEach(id => document.getElementById(id).style.borderColor = '');
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('f-name').focus(), 300);
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  editId = null;
+}
+
+function overlayClick(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+}
+
+function saveAbo() {
+  const name = document.getElementById('f-name').value.trim();
+  const cost = parseFloat(document.getElementById('f-cost').value);
+  let valid = true;
+  if (!name) { document.getElementById('f-name').style.borderColor = 'var(--danger)'; valid = false; }
+  if (isNaN(cost) || cost < 0) { document.getElementById('f-cost').style.borderColor = 'var(--danger)'; valid = false; }
+  if (!valid) return;
+
+  const abo = {
+    id: editId !== null ? editId : Date.now(),
+    name,
+    cost,
+    interval: document.getElementById('f-interval').value,
+    cat: document.getElementById('f-cat').value.trim(),
+    payment: document.getElementById('f-payment').value.trim(),
+  };
+
+  if (editId !== null) {
+    const i = abos.findIndex(x => x.id === editId);
+    abos[i] = abo;
+  } else {
+    abos.push(abo);
+  }
+  save(); render(); closeModal();
+}
+
+function editAbo(id) { openModal(id); }
+
+function deleteAbo(id) {
+  if (!confirm('Abo wirklich löschen?')) return;
+  abos = abos.filter(a => a.id !== id);
+  save(); render();
+}
+
+function openSettings() {
+  renderThemeGrid();
+  document.getElementById('settings-overlay').classList.add('open');
+}
+
+function closeSettings() {
+  document.getElementById('settings-overlay').classList.remove('open');
+}
+
+function settingsOverlayClick(e) {
+  if (e.target === document.getElementById('settings-overlay')) closeSettings();
+}
+
+function renderThemeGrid() {
+  const current = localStorage.getItem('abotrack-theme') || 'default';
+  document.getElementById('theme-grid').innerHTML = themes.map(t => `
+    <div class="theme-dot ${t.key === current ? 'active' : ''}"
+         style="background:${t.color}"
+         onclick="setTheme('${t.key}')">
+      ${t.label}
+    </div>
+  `).join('');
+}
+
+function setTheme(key) {
+  document.body.setAttribute('data-theme', key === 'default' ? '' : key);
+  localStorage.setItem('abotrack-theme', key);
+  renderThemeGrid();
+  setTimeout(renderChart, 50);
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify({ abos, version: 1 }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'abotrack-export.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!data.abos || !Array.isArray(data.abos)) throw new Error();
+      if (!confirm(`${data.abos.length} Abos importieren? Bestehende Daten werden überschrieben.`)) return;
+      abos = data.abos;
+      save(); render();
+    } catch {
+      alert('Ungültige Datei.');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function clearAll() {
+  if (!confirm('Wirklich alle Daten löschen? Nicht rückgängig machbar.')) return;
+  abos = [];
+  save(); render();
+}
+
+// Init
+const savedTheme = localStorage.getItem('abotrack-theme') || 'default';
+if (savedTheme !== 'default') document.body.setAttribute('data-theme', savedTheme);
+render();
+</script>
+</body>
+</html>
